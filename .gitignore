@@ -1,0 +1,25 @@
+AGENTS.md
+roadmap.md
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build outputs
+target/
+dist/
+build/
+
+# Expo
+.expo/
+
+# IDE folders
+.idea/
+.vscode/
+*.iml
+
+
