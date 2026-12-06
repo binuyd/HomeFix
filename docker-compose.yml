@@ -1,0 +1,29 @@
+services:
+  postgres:
+    # Use official PostgreSQL 16 Alpine image for a small, stable footprint
+    image: postgres:16-alpine
+    # Fixed container name for easy CLI access in local development
+    container_name: homefix-postgres
+    # Restart automatically unless manually stopped
+    restart: unless-stopped
+    # Expose default PostgreSQL port to the host machine
+    ports:
+      - "5432:5432"
+    # Database credentials and initial database name (overridable via .env)
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-homefix}
+      POSTGRES_USER: ${POSTGRES_USER:-homefix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-homefix}
+    # Persist database files across container restarts
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    # Healthcheck so dependent services (and step 1.4) know when Postgres is ready
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-homefix} -d ${POSTGRES_DB:-homefix}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  # Named volume managed by Docker for PostgreSQL data persistence
+  postgres_data:
