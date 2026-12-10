@@ -24,6 +24,36 @@ services:
       timeout: 5s
       retries: 5
 
+  minio:
+    # S3-compatible object storage for photos, verification documents, and PDFs
+    image: minio/minio:latest
+    # Fixed container name for easy CLI access in local development
+    container_name: homefix-minio
+    # Restart automatically unless manually stopped
+    restart: unless-stopped
+    # Port 9000: S3 API endpoint; Port 9001: MinIO Web Console UI
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    # Dev-only root credentials (overridable via .env; never use these in production)
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    # Start MinIO server storing objects in /data and serving the console on :9001
+    command: server /data --console-address ":9001"
+    # Persist uploaded objects across container restarts
+    volumes:
+      - minio_data:/data
+    # Healthcheck so dependent services (and step 1.4) know when MinIO is ready
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
 volumes:
   # Named volume managed by Docker for PostgreSQL data persistence
   postgres_data:
+  # Named volume managed by Docker for MinIO object storage persistence
+  minio_data:
+
