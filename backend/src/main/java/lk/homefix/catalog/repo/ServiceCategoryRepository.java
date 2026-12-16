@@ -3,6 +3,7 @@ package lk.homefix.catalog.repo;
 import lk.homefix.catalog.domain.ServiceCategory;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,4 +27,11 @@ public interface ServiceCategoryRepository extends JpaRepository<ServiceCategory
      * @return true when the name exists
      */
     boolean existsByName(String name);
+
+    /**
+     * Lists categories available for new repair requests in deterministic name order.
+     *
+     * @return active categories ordered by name
+     */
+    List<ServiceCategory> findByActiveTrueOrderByNameAsc();
 }

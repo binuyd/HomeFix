@@ -66,6 +66,16 @@ class SecurityFilterChainConfigTest {
     }
 
     /**
+     * The active service-category catalog is publicly readable for discovery flows.
+     */
+    @Test
+    @DisplayName("category catalog route does not require authentication")
+    void categoryCatalogIsPublic() throws Exception {
+        mockMvc.perform(get("/api/v1/categories"))
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isNotEqualTo(401));
+    }
+
+    /**
      * An application route without credentials is rejected by the JSON 401 entry point.
      */
     @Test

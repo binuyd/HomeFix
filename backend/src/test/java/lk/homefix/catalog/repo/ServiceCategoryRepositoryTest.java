@@ -93,4 +93,26 @@ class ServiceCategoryRepositoryTest {
         assertThat(serviceCategoryRepository.findByName("Painting")).isPresent();
         assertThat(serviceCategoryRepository.findByName("Cleaning")).isPresent();
     }
+
+    /**
+     * Verifies repository filtering excludes an inactive category and sorts active names.
+     */
+    @Test
+    @DisplayName("active category query excludes inactive rows and sorts by name")
+    void listsOnlyActiveCategoriesInNameOrder() {
+        ServiceCategory zCategory = new ServiceCategory("Zed Test Category");
+        ServiceCategory inactive = new ServiceCategory("Inactive Test Category");
+        inactive.setActive(false);
+        serviceCategoryRepository.saveAndFlush(zCategory);
+        serviceCategoryRepository.saveAndFlush(inactive);
+
+        var categories = serviceCategoryRepository.findByActiveTrueOrderByNameAsc();
+
+        assertThat(categories)
+                .extracting(ServiceCategory::getName)
+                .doesNotContain("Inactive Test Category");
+        assertThat(categories)
+                .extracting(ServiceCategory::getName)
+                .isSorted();
+    }
 }
