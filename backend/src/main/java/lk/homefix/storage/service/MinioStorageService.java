@@ -34,41 +34,52 @@ public class MinioStorageService implements StorageService {
 
     private final MinioClient minioClient;
     private final StorageProperties storageProperties;
+    private final UploadValidator uploadValidator;
 
     /**
      * Creates the MinIO storage adapter.
      *
      * @param minioClient configured S3-compatible client
      * @param storageProperties bucket configuration
+     * @param uploadValidator enforces upload size and media-type limits
      */
-    public MinioStorageService(MinioClient minioClient, StorageProperties storageProperties) {
+    public MinioStorageService(
+            MinioClient minioClient,
+            StorageProperties storageProperties,
+            UploadValidator uploadValidator
+    ) {
         this.minioClient = minioClient;
         this.storageProperties = storageProperties;
+        this.uploadValidator = uploadValidator;
     }
 
     /**
      * Uploads content under a validated directory and a random UUID object name.
      *
      * @param directory logical namespace such as repairs or documents
+     * @param category intended image or document use
      * @param content readable object bytes
      * @param contentLength exact byte count for the SDK upload
      * @param contentType validated media type
      * @return randomized key to persist in the database
      * @throws IOException if the input stream cannot be read
      * @throws IllegalArgumentException if upload metadata is invalid
+     * @throws lk.homefix.common.exception.ValidationException if size or media type is not permitted
      * @throws StorageException if MinIO rejects or cannot complete the upload
      */
     @Override
     public String upload(
             String directory,
+            UploadCategory category,
             InputStream content,
             long contentLength,
             String contentType
     ) throws IOException {
         validateDirectory(directory);
-        if (content == null || contentLength < 0 || contentType == null || contentType.isBlank()) {
-            throw new IllegalArgumentException("Upload stream, non-negative length and content type are required");
+        if (content == null) {
+            throw new IllegalArgumentException("Upload stream is required");
         }
+        uploadValidator.validate(category, contentLength, contentType);
 
         String storageKey = directory + "/" + UUID.randomUUID();
         PutObjectArgs args = PutObjectArgs.builder()

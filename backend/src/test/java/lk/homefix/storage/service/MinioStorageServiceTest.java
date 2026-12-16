@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -46,8 +47,14 @@ class MinioStorageServiceTest {
         MinioStorageService service = service();
         ByteArrayInputStream content = new ByteArrayInputStream(new byte[]{1, 2, 3});
 
-        String firstKey = service.upload("repairs", content, 3, "image/png");
-        String secondKey = service.upload("repairs", new ByteArrayInputStream(new byte[]{4}), 1, "image/png");
+        String firstKey = service.upload("repairs", UploadCategory.IMAGE, content, 3, "image/png");
+        String secondKey = service.upload(
+                "repairs",
+                UploadCategory.IMAGE,
+                new ByteArrayInputStream(new byte[]{4}),
+                1,
+                "image/png"
+        );
 
         assertThat(firstKey).startsWith("repairs/");
         assertThat(UUID.fromString(firstKey.substring("repairs/".length()))).isNotNull();
@@ -99,7 +106,13 @@ class MinioStorageServiceTest {
     void rejectsUnsafeStorageInputs() {
         MinioStorageService service = service();
 
-        assertThatThrownBy(() -> service.upload("../private", new ByteArrayInputStream(new byte[0]), 0, "image/png"))
+        assertThatThrownBy(() -> service.upload(
+                "../private",
+                UploadCategory.IMAGE,
+                new ByteArrayInputStream(new byte[0]),
+                1,
+                "image/png"
+        ))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.getUrl("../private/object", Duration.ofMinutes(1)))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -107,6 +120,33 @@ class MinioStorageServiceTest {
                 "repairs/550e8400-e29b-41d4-a716-446655440000",
                 Duration.ofDays(8)
         )).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /**
+     * Rejects unsupported and oversized files before any provider request is made.
+     */
+    @Test
+    @DisplayName("invalid uploads are rejected before reaching MinIO")
+    void rejectsInvalidUploadsBeforeStorageWrite() {
+        MinioStorageService service = service();
+
+        assertThatThrownBy(() -> service.upload(
+                "documents",
+                UploadCategory.DOCUMENT,
+                new ByteArrayInputStream(new byte[]{1}),
+                1,
+                "text/html"
+        )).isInstanceOf(lk.homefix.common.exception.ValidationException.class);
+
+        assertThatThrownBy(() -> service.upload(
+                "repairs",
+                UploadCategory.IMAGE,
+                new ByteArrayInputStream(new byte[]{1}),
+                5L * 1024 * 1024 + 1,
+                "image/jpeg"
+        )).isInstanceOf(lk.homefix.common.exception.ValidationException.class);
+
+        verifyNoInteractions(minioClient);
     }
 
     /**
@@ -122,6 +162,7 @@ class MinioStorageServiceTest {
 
         assertThatThrownBy(() -> service.upload(
                 "repairs",
+                UploadCategory.IMAGE,
                 new ByteArrayInputStream(new byte[]{1}),
                 1,
                 "image/png"
@@ -137,7 +178,8 @@ class MinioStorageServiceTest {
                         BUCKET,
                         "access",
                         "secret"
-                )
+                ),
+                new UploadValidator()
         );
     }
 }

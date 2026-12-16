@@ -28,13 +28,14 @@ class StorageServiceContractTest {
         StorageService storageService = mock(StorageService.class);
         ByteArrayInputStream content = new ByteArrayInputStream("image".getBytes());
         URI presignedUrl = URI.create("https://storage.example.test/objects/repair-photo");
-        when(storageService.upload(eq("repairs"), any(), eq(5L), eq("image/webp")))
+        when(storageService.upload(eq("repairs"), eq(UploadCategory.IMAGE), any(), eq(5L), eq("image/webp")))
                 .thenReturn("repairs/random-object-id.webp");
         when(storageService.getUrl("repairs/random-object-id.webp", Duration.ofMinutes(15)))
                 .thenReturn(presignedUrl);
 
         String storageKey = storageService.upload(
                 "repairs",
+                UploadCategory.IMAGE,
                 content,
                 5L,
                 "image/webp"
