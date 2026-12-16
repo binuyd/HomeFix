@@ -29,6 +29,14 @@ public interface ServiceCategoryRepository extends JpaRepository<ServiceCategory
     boolean existsByName(String name);
 
     /**
+     * Checks for a name match ignoring letter case and surrounding case differences.
+     *
+     * @param name category name
+     * @return true when a case-insensitive name exists
+     */
+    boolean existsByNameIgnoreCase(String name);
+
+    /**
      * Lists categories available for new repair requests in deterministic name order.
      *
      * @return active categories ordered by name

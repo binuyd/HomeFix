@@ -1,13 +1,17 @@
 package lk.homefix.config;
 
 import lk.homefix.auth.service.JwtService;
+import lk.homefix.catalog.repo.ServiceCategoryRepository;
+import lk.homefix.catalog.web.AdminCategoryController;
 import lk.homefix.user.domain.Role;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,7 +34,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(SecurityFilterChainConfigTest.RoleProtectedTestController.class)
+@Import({
+        SecurityFilterChainConfigTest.RoleProtectedTestController.class,
+        AdminCategoryController.class
+})
 @org.springframework.test.context.TestPropertySource(properties =
         "homefix.cors.allowed-origins=http://localhost:5173,http://localhost:3000")
 class SecurityFilterChainConfigTest {
@@ -40,6 +47,18 @@ class SecurityFilterChainConfigTest {
 
     @Autowired
     private JwtService jwtService;
+
+    @Autowired
+    private ServiceCategoryRepository serviceCategoryRepository;
+
+    /**
+     * Removes the test category created by the administrator integration test.
+     */
+    @AfterEach
+    void cleanCreatedCategory() {
+        serviceCategoryRepository.findByName("Security Test Category")
+                .ifPresent(serviceCategoryRepository::delete);
+    }
 
     /**
      * Auth endpoints remain anonymous and return normal validation responses.
@@ -106,6 +125,50 @@ class SecurityFilterChainConfigTest {
                 .andExpect(jsonPath("$.status").value(403))
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"))
                 .andExpect(jsonPath("$.path").value("/test/security/admin"));
+    }
+
+    /**
+     * A valid administrator JWT may create a service category through the real controller.
+     */
+    @Test
+    @DisplayName("admin JWT can create service category")
+    void adminCanCreateCategory() throws Exception {
+        String adminToken = jwtService.generateAccessToken(
+                UUID.fromString("6c4df391-584d-4c67-b755-90baa73f711a"),
+                "admin@example.test",
+                Role.ADMIN
+        );
+
+        mockMvc.perform(post("/api/v1/admin/categories")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Security Test Category","active":true}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Security Test Category"));
+    }
+
+    /**
+     * A valid customer JWT is authenticated but denied by the admin-only category controller.
+     */
+    @Test
+    @DisplayName("customer JWT cannot create service category")
+    void customerCannotCreateCategory() throws Exception {
+        String customerToken = jwtService.generateAccessToken(
+                UUID.fromString("6c4df391-584d-4c67-b755-90baa73f711a"),
+                "customer@example.test",
+                Role.CUSTOMER
+        );
+
+        mockMvc.perform(post("/api/v1/admin/categories")
+                        .header("Authorization", "Bearer " + customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Customer Test Category","active":true}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     /**

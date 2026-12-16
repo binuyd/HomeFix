@@ -115,4 +115,17 @@ class ServiceCategoryRepositoryTest {
                 .extracting(ServiceCategory::getName)
                 .isSorted();
     }
+
+    /**
+     * Verifies case-insensitive duplicate name detection in the repository.
+     */
+    @Test
+    @DisplayName("category name duplicate query ignores letter case")
+    void detectsCaseInsensitiveDuplicateName() {
+        ServiceCategory category = new ServiceCategory("Case Test Category");
+        serviceCategoryRepository.saveAndFlush(category);
+
+        assertThat(serviceCategoryRepository.existsByNameIgnoreCase("case test category")).isTrue();
+        assertThat(serviceCategoryRepository.existsByNameIgnoreCase("CASE TEST CATEGORY")).isTrue();
+    }
 }
