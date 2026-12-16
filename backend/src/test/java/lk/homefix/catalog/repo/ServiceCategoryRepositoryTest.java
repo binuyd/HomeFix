@@ -27,16 +27,16 @@ class ServiceCategoryRepositoryTest {
     @Test
     @DisplayName("active category is persisted and found by name")
     void savesAndFindsCategoryByName() {
-        ServiceCategory category = new ServiceCategory("Plumbing");
+        ServiceCategory category = new ServiceCategory("Repository Test Plumbing");
 
         serviceCategoryRepository.saveAndFlush(category);
 
-        assertThat(serviceCategoryRepository.findByName("Plumbing"))
+        assertThat(serviceCategoryRepository.findByName("Repository Test Plumbing"))
                 .isPresent()
                 .get()
                 .extracting(ServiceCategory::getName, ServiceCategory::isActive)
-                .containsExactly("Plumbing", true);
-        assertThat(serviceCategoryRepository.existsByName("Plumbing")).isTrue();
+                .containsExactly("Repository Test Plumbing", true);
+        assertThat(serviceCategoryRepository.existsByName("Repository Test Plumbing")).isTrue();
     }
 
     /**
@@ -65,5 +65,32 @@ class ServiceCategoryRepositoryTest {
     void unknownCategoryReturnsEmpty() {
         assertThat(serviceCategoryRepository.findByName("Not A Category")).isEmpty();
         assertThat(serviceCategoryRepository.existsByName("Not A Category")).isFalse();
+    }
+
+    /**
+     * Verifies the base catalog migration creates active categories for common home services.
+     */
+    @Test
+    @DisplayName("base service categories are seeded and active")
+    void findsSeededBaseCategories() {
+        assertThat(serviceCategoryRepository.findByName("Plumbing"))
+                .isPresent()
+                .get()
+                .extracting(ServiceCategory::isActive)
+                .isEqualTo(true);
+        assertThat(serviceCategoryRepository.findByName("Electrical"))
+                .isPresent()
+                .get()
+                .extracting(ServiceCategory::isActive)
+                .isEqualTo(true);
+        assertThat(serviceCategoryRepository.findByName("AC Repair"))
+                .isPresent()
+                .get()
+                .extracting(ServiceCategory::isActive)
+                .isEqualTo(true);
+        assertThat(serviceCategoryRepository.findByName("Appliance Repair")).isPresent();
+        assertThat(serviceCategoryRepository.findByName("Carpentry")).isPresent();
+        assertThat(serviceCategoryRepository.findByName("Painting")).isPresent();
+        assertThat(serviceCategoryRepository.findByName("Cleaning")).isPresent();
     }
 }
