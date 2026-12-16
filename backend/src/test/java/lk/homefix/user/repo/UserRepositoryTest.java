@@ -6,6 +6,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,9 @@ class UserRepositoryTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     /**
      * Verifies a user can be persisted and found by normalized email.
@@ -54,5 +58,19 @@ class UserRepositoryTest {
     void unknownEmailReturnsEmpty() {
         assertThat(userRepository.findByEmail("missing@example.test")).isEmpty();
         assertThat(userRepository.existsByEmail("missing@example.test")).isFalse();
+    }
+
+    /**
+     * Verifies Flyway seeds the documented development administrator account.
+     */
+    @Test
+    @DisplayName("development admin account is seeded by migration")
+    void findsSeededDevelopmentAdmin() {
+        User seededAdmin = userRepository.findByEmail("admin@homefix.local").orElseThrow();
+
+        assertThat(seededAdmin.getFullName()).isEqualTo("HomeFix Development Admin");
+        assertThat(seededAdmin.getRole()).isEqualTo(Role.ADMIN);
+        assertThat(seededAdmin.isEnabled()).isTrue();
+        assertThat(passwordEncoder.matches("password", seededAdmin.getPasswordHash())).isTrue();
     }
 }

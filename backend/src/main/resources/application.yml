@@ -20,6 +20,9 @@ spring:
     # Flyway creates and verifies schema at startup.
     enabled: true
     locations: classpath:db/migration
+    # Migration seed account accepts a BCrypt hash override; default is development-only.
+    placeholders:
+      admin-password-hash: ${HOMEFIX_ADMIN_PASSWORD_HASH:$2a$10$M.v6q.xQqOrVTGLB53wpqufE8p.X0TM0P2YUjTrroGVxCcnqnjruy}
 
 homefix:
   cors:
