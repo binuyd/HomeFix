@@ -38,6 +38,7 @@ public abstract class PostgresIntegrationTest {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("spring.jpa.hibernate.ddl-auto", () -> "none");
+        registry.add("homefix.jwt.secret", () -> "test-only-homefix-jwt-secret-with-at-least-32-bytes");
     }
 
     /**

@@ -1,0 +1,5 @@
+homefix:
+  jwt:
+    # Test-only signing key; production and local development must use HOMEFIX_JWT_SECRET.
+    secret: test-only-homefix-jwt-secret-with-at-least-32-bytes
+    access-token-ttl: PT15M

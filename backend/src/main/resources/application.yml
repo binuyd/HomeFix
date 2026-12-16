@@ -21,6 +21,13 @@ spring:
     enabled: true
     locations: classpath:db/migration
 
+homefix:
+  jwt:
+    # Signing key is mandatory and must be provided through HOMEFIX_JWT_SECRET.
+    secret: ${HOMEFIX_JWT_SECRET:}
+    # Short-lived access tokens limit exposure if a bearer token is leaked.
+    access-token-ttl: ${HOMEFIX_JWT_ACCESS_TOKEN_TTL:PT15M}
+
 server:
   # The API port is configurable for local and container runs.
   port: ${SERVER_PORT:8080}
