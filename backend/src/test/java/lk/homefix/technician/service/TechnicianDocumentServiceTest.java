@@ -114,7 +114,7 @@ class TechnicianDocumentServiceTest {
      */
     @Test
     @DisplayName("missing technician profile prevents document upload")
-    void requiresExistingProfile() {
+    void requiresExistingProfile() throws Exception {
         UUID userId = UUID.fromString("4a9fc9e8-1ef7-4f69-8798-f2ed03cd7ecf");
         when(technicianProfileRepository.findByUserId(userId)).thenReturn(Optional.empty());
         MockMultipartFile file = new MockMultipartFile(
