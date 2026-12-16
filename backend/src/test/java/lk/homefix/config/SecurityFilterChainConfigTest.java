@@ -10,7 +10,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +22,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@org.springframework.test.context.TestPropertySource(properties =
+        "homefix.cors.allowed-origins=http://localhost:5173,http://localhost:3000")
 class SecurityFilterChainConfigTest {
 
     @Autowired
@@ -72,5 +76,33 @@ class SecurityFilterChainConfigTest {
                         .header("Authorization", "Bearer not-a-jwt"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    }
+
+    /**
+     * Accepts preflight requests from a configured exact origin without requiring JWT.
+     */
+    @Test
+    @DisplayName("configured origin receives CORS headers on preflight")
+    void allowsConfiguredOriginPreflight() throws Exception {
+        mockMvc.perform(options("/api/v1/properties")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "authorization,content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+    }
+
+    /**
+     * Rejects preflight requests from origins that are not in the configured allowlist.
+     */
+    @Test
+    @DisplayName("unconfigured origin does not receive CORS permission")
+    void rejectsUnconfiguredOriginPreflight() throws Exception {
+        mockMvc.perform(options("/api/v1/properties")
+                        .header("Origin", "https://attacker.example")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 }
