@@ -27,6 +27,8 @@ homefix:
     secret: ${HOMEFIX_JWT_SECRET:}
     # Short-lived access tokens limit exposure if a bearer token is leaked.
     access-token-ttl: ${HOMEFIX_JWT_ACCESS_TOKEN_TTL:PT15M}
+    # Rotating refresh tokens last longer than access tokens but remain revocable.
+    refresh-token-ttl: ${HOMEFIX_JWT_REFRESH_TOKEN_TTL:P30D}
 
 server:
   # The API port is configurable for local and container runs.

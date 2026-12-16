@@ -50,8 +50,10 @@ class JwtServiceTest {
     void rejectsTamperedAndMalformedTokens() {
         JwtService jwtService = service(Duration.ofMinutes(15), Clock.fixed(NOW, ZoneOffset.UTC));
         String token = jwtService.generateAccessToken(UUID.randomUUID(), "person@example.test", Role.TECHNICIAN);
-        String tamperedToken = token.substring(0, token.length() - 1)
-                + (token.endsWith("a") ? "b" : "a");
+        String[] parts = token.split("\\.");
+        String changedFirstSignatureCharacter = parts[2].startsWith("A") ? "B" : "A";
+        String tamperedToken = parts[0] + "." + parts[1] + "."
+                + changedFirstSignatureCharacter + parts[2].substring(1);
 
         assertThat(jwtService.validateAccessToken(tamperedToken)).isEmpty();
         assertThat(jwtService.validateAccessToken("not-a-jwt")).isEmpty();
