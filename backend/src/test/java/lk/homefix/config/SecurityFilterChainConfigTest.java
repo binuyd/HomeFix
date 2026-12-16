@@ -1,12 +1,20 @@
 package lk.homefix.config;
 
+import lk.homefix.auth.service.JwtService;
+import lk.homefix.user.domain.Role;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -22,12 +30,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(SecurityFilterChainConfigTest.RoleProtectedTestController.class)
 @org.springframework.test.context.TestPropertySource(properties =
         "homefix.cors.allowed-origins=http://localhost:5173,http://localhost:3000")
 class SecurityFilterChainConfigTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JwtService jwtService;
 
     /**
      * Auth endpoints remain anonymous and return normal validation responses.
@@ -64,6 +76,26 @@ class SecurityFilterChainConfigTest {
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("$.path").value("/api/v1/properties"));
+    }
+
+    /**
+     * A valid customer JWT is authenticated but denied an admin-only method with JSON 403.
+     */
+    @Test
+    @DisplayName("valid token with wrong role returns 403 JSON")
+    void wrongRoleReturnsForbidden() throws Exception {
+        String customerToken = jwtService.generateAccessToken(
+                UUID.fromString("6c4df391-584d-4c67-b755-90baa73f711a"),
+                "customer@example.test",
+                Role.CUSTOMER
+        );
+
+        mockMvc.perform(get("/test/security/admin")
+                        .header("Authorization", "Bearer " + customerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.path").value("/test/security/admin"));
     }
 
     /**
@@ -104,5 +136,23 @@ class SecurityFilterChainConfigTest {
                         .header("Access-Control-Request-Method", "GET"))
                 .andExpect(status().isForbidden())
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    /**
+     * Test-only endpoint exercises role checks after the real JWT filter authenticates.
+     */
+    @RestController
+    public static class RoleProtectedTestController {
+
+        /**
+         * Exposes a method protected to administrator accounts for security tests.
+         *
+         * @return test marker when called by an administrator
+         */
+        @GetMapping("/test/security/admin")
+        @PreAuthorize("hasRole('ADMIN')")
+        public String adminOnly() {
+            return "admin";
+        }
     }
 }
