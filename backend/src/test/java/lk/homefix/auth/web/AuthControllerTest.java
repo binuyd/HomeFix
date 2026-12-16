@@ -1,9 +1,11 @@
 package lk.homefix.auth.web;
 
 import lk.homefix.auth.dto.RegisterRequest;
+import lk.homefix.auth.dto.AuthTokenResponse;
 import lk.homefix.auth.service.AuthService;
 import lk.homefix.common.exception.ConflictException;
 import lk.homefix.common.exception.ForbiddenException;
+import lk.homefix.common.exception.UnauthorizedException;
 import lk.homefix.common.web.RestExceptionHandler;
 import lk.homefix.user.domain.Role;
 import lk.homefix.user.dto.UserResponse;
@@ -155,5 +157,63 @@ class AuthControllerTest {
                                 """))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    /**
+     * Returns both credentials and safe user details for a successful login.
+     */
+    @Test
+    @DisplayName("valid login returns 200 with token pair and no password fields")
+    void logsInValidUser() throws Exception {
+        when(authService.login(any())).thenReturn(new AuthTokenResponse(
+                "access-token",
+                "refresh-token",
+                "Bearer",
+                new UserResponse(
+                        UUID.fromString("60a21a26-3a4b-4899-b0a2-38d61a234098"),
+                        "person@example.test",
+                        "HomeFix User",
+                        null,
+                        Role.CUSTOMER
+                )
+        ));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "person@example.test",
+                                  "password": "strong-password"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("access-token"))
+                .andExpect(jsonPath("$.refreshToken").value("refresh-token"))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.user.role").value("CUSTOMER"))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$.user.passwordHash").doesNotExist());
+    }
+
+    /**
+     * Maps invalid login credentials to HTTP 401 without leaking account details.
+     */
+    @Test
+    @DisplayName("invalid login credentials return generic unauthorized response")
+    void rejectsInvalidLogin() throws Exception {
+        when(authService.login(any()))
+                .thenThrow(new UnauthorizedException("Invalid email or password"));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "email": "person@example.test",
+                                  "password": "wrong-password"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").value("Invalid email or password"));
     }
 }

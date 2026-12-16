@@ -1,8 +1,12 @@
 package lk.homefix.auth.service;
 
 import lk.homefix.auth.dto.RegisterRequest;
+import lk.homefix.auth.dto.AuthTokenResponse;
+import lk.homefix.auth.dto.LoginRequest;
+import lk.homefix.auth.dto.RefreshTokenRotation;
 import lk.homefix.common.exception.ConflictException;
 import lk.homefix.common.exception.ForbiddenException;
+import lk.homefix.common.exception.UnauthorizedException;
 import lk.homefix.common.exception.ValidationException;
 import lk.homefix.user.domain.Role;
 import lk.homefix.user.domain.User;
@@ -22,16 +26,27 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
 
     /**
      * Creates the auth service with persistence and password hashing dependencies.
      *
      * @param userRepository user account persistence
      * @param passwordEncoder configured password hashing implementation
+     * @param jwtService access-token issuer
+     * @param refreshTokenService refresh-token issuer
      */
-    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public AuthService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            RefreshTokenService refreshTokenService
+    ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
     }
 
     /**
@@ -69,5 +84,33 @@ public class AuthService {
                 request.role()
         );
         return UserResponse.from(userRepository.save(user));
+    }
+
+    /**
+     * Authenticates a user and issues a signed access token and persisted refresh token.
+     *
+     * <p>Unknown emails, incorrect passwords and disabled accounts use the same
+     * response so the endpoint does not reveal which account state failed.</p>
+     *
+     * @param request validated login credentials
+     * @return bearer tokens and safe user details
+     * @throws UnauthorizedException when credentials are invalid or the account is disabled
+     */
+    @Transactional
+    public AuthTokenResponse login(LoginRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmail(normalizedEmail)
+                .filter(User::isEnabled)
+                .filter(account -> passwordEncoder.matches(request.password(), account.getPasswordHash()))
+                .orElseThrow(() -> new UnauthorizedException("Invalid email or password"));
+
+        String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail(), user.getRole());
+        RefreshTokenRotation refreshToken = refreshTokenService.issue(user);
+        return new AuthTokenResponse(
+                accessToken,
+                refreshToken.refreshToken(),
+                "Bearer",
+                UserResponse.from(user)
+        );
     }
 }

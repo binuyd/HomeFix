@@ -1,6 +1,8 @@
 package lk.homefix.auth.web;
 
 import jakarta.validation.Valid;
+import lk.homefix.auth.dto.AuthTokenResponse;
+import lk.homefix.auth.dto.LoginRequest;
 import lk.homefix.auth.dto.RegisterRequest;
 import lk.homefix.auth.service.AuthService;
 import lk.homefix.user.dto.UserResponse;
@@ -42,5 +44,16 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
+    }
+
+    /**
+     * Authenticates credentials and returns a bearer token pair.
+     *
+     * @param request validated email and password
+     * @return access and refresh tokens with safe account details
+     */
+    @PostMapping("/login")
+    public AuthTokenResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
     }
 }

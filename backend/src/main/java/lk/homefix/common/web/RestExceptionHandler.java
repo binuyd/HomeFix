@@ -5,6 +5,7 @@ import lk.homefix.common.dto.ApiError;
 import lk.homefix.common.exception.ConflictException;
 import lk.homefix.common.exception.ForbiddenException;
 import lk.homefix.common.exception.NotFoundException;
+import lk.homefix.common.exception.UnauthorizedException;
 import lk.homefix.common.exception.ValidationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -58,6 +59,21 @@ public class RestExceptionHandler {
     @ExceptionHandler(ForbiddenException.class)
     public ResponseEntity<ApiError> handleForbidden(ForbiddenException exception, HttpServletRequest request) {
         return build(HttpStatus.FORBIDDEN, "FORBIDDEN", exception.getMessage(), request, List.of());
+    }
+
+    /**
+     * Maps invalid authentication credentials to HTTP 401 without revealing account state.
+     *
+     * @param exception authentication exception
+     * @param request failed HTTP request
+     * @return consistent API error response
+     */
+    @ExceptionHandler(UnauthorizedException.class)
+    public ResponseEntity<ApiError> handleUnauthorized(
+            UnauthorizedException exception,
+            HttpServletRequest request
+    ) {
+        return build(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", exception.getMessage(), request, List.of());
     }
 
     /**
