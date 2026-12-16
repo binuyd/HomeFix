@@ -2,6 +2,7 @@ package lk.homefix.auth.web;
 
 import lk.homefix.auth.dto.RegisterRequest;
 import lk.homefix.auth.dto.AuthTokenResponse;
+import lk.homefix.auth.dto.RefreshRequest;
 import lk.homefix.auth.service.AuthService;
 import lk.homefix.common.exception.ConflictException;
 import lk.homefix.common.exception.ForbiddenException;
@@ -215,5 +216,77 @@ class AuthControllerTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(jsonPath("$.message").value("Invalid email or password"));
+    }
+
+    /**
+     * Returns a new token pair for a valid refresh request.
+     */
+    @Test
+    @DisplayName("valid refresh request returns replacement token pair")
+    void refreshesValidToken() throws Exception {
+        when(authService.refresh(any(RefreshRequest.class))).thenReturn(new AuthTokenResponse(
+                "new-access-token",
+                "new-refresh-token",
+                "Bearer",
+                new UserResponse(
+                        UUID.fromString("60a21a26-3a4b-4899-b0a2-38d61a234098"),
+                        "person@example.test",
+                        "HomeFix User",
+                        null,
+                        Role.CUSTOMER
+                )
+        ));
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "refreshToken": "old-refresh-token"
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("new-access-token"))
+                .andExpect(jsonPath("$.refreshToken").value("new-refresh-token"))
+                .andExpect(jsonPath("$.user.email").value("person@example.test"));
+
+        verify(authService).refresh(any(RefreshRequest.class));
+    }
+
+    /**
+     * Maps replayed or expired refresh tokens to the standard unauthorized response.
+     */
+    @Test
+    @DisplayName("invalid refresh request token returns 401")
+    void rejectsInvalidRefreshToken() throws Exception {
+        when(authService.refresh(any(RefreshRequest.class)))
+                .thenThrow(new UnauthorizedException("Invalid or expired refresh token"));
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "refreshToken": "replayed-refresh-token"
+                                }
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
+                .andExpect(jsonPath("$.message").value("Invalid or expired refresh token"));
+    }
+
+    /**
+     * Rejects blank refresh credentials at the HTTP validation boundary.
+     */
+    @Test
+    @DisplayName("blank refresh token returns validation error")
+    void rejectsBlankRefreshToken() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "refreshToken": " "
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
 }

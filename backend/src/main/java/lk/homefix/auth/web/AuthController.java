@@ -3,6 +3,7 @@ package lk.homefix.auth.web;
 import jakarta.validation.Valid;
 import lk.homefix.auth.dto.AuthTokenResponse;
 import lk.homefix.auth.dto.LoginRequest;
+import lk.homefix.auth.dto.RefreshRequest;
 import lk.homefix.auth.dto.RegisterRequest;
 import lk.homefix.auth.service.AuthService;
 import lk.homefix.user.dto.UserResponse;
@@ -55,5 +56,16 @@ public class AuthController {
     @PostMapping("/login")
     public AuthTokenResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    /**
+     * Rotates a refresh credential and returns a replacement token pair.
+     *
+     * @param request validated refresh token
+     * @return new access and refresh tokens with safe account details
+     */
+    @PostMapping("/refresh")
+    public AuthTokenResponse refresh(@Valid @RequestBody RefreshRequest request) {
+        return authService.refresh(request);
     }
 }

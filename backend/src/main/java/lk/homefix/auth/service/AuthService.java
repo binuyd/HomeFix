@@ -3,6 +3,7 @@ package lk.homefix.auth.service;
 import lk.homefix.auth.dto.RegisterRequest;
 import lk.homefix.auth.dto.AuthTokenResponse;
 import lk.homefix.auth.dto.LoginRequest;
+import lk.homefix.auth.dto.RefreshRequest;
 import lk.homefix.auth.dto.RefreshTokenRotation;
 import lk.homefix.common.exception.ConflictException;
 import lk.homefix.common.exception.ForbiddenException;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * Coordinates authentication-related account operations in the auth service layer.
@@ -109,6 +111,32 @@ public class AuthService {
         return new AuthTokenResponse(
                 accessToken,
                 refreshToken.refreshToken(),
+                "Bearer",
+                UserResponse.from(user)
+        );
+    }
+
+    /**
+     * Exchanges an active refresh token for a new access and refresh token pair.
+     *
+     * <p>The refresh-token service locks and revokes the existing credential before
+     * issuing its replacement, ensuring each refresh token can be used only once.</p>
+     *
+     * @param request validated refresh credential
+     * @return replacement bearer credentials and safe user details
+     * @throws UnauthorizedException when the credential is invalid, expired or reused
+     */
+    @Transactional
+    public AuthTokenResponse refresh(RefreshRequest request) {
+        Optional<RefreshTokenRotation> rotated = refreshTokenService.rotate(request.refreshToken());
+        RefreshTokenRotation replacement = rotated
+                .orElseThrow(() -> new UnauthorizedException("Invalid or expired refresh token"));
+        User user = replacement.user();
+        String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail(), user.getRole());
+
+        return new AuthTokenResponse(
+                accessToken,
+                replacement.refreshToken(),
                 "Bearer",
                 UserResponse.from(user)
         );
