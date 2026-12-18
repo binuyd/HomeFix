@@ -3,6 +3,7 @@ package lk.homefix.technician.repo;
 import lk.homefix.technician.domain.TechnicianProfile;
 import lk.homefix.technician.domain.VerificationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,4 +49,16 @@ public interface TechnicianProfileRepository extends JpaRepository<TechnicianPro
      * @return all technician profiles in reverse creation order
      */
     List<TechnicianProfile> findAllByOrderByCreatedAtDesc();
+
+    /**
+     * Loads profiles matching the supplied UUIDs and required verification status.
+     *
+     * @param ids technician profile UUIDs
+     * @param verificationStatus required verification status (typically {@code APPROVED})
+     * @return matching profiles
+     */
+    List<TechnicianProfile> findAllByIdInAndVerificationStatus(
+            Collection<UUID> ids,
+            VerificationStatus verificationStatus
+    );
 }
