@@ -8,6 +8,7 @@ import org.springframework.core.env.Environment;
 
 import javax.sql.DataSource;
 import java.net.URI;
+import java.util.Arrays;
 
 /**
  * Validates PostgreSQL datasource URLs at startup for Neon compatibility and SSL enforcement.
@@ -33,6 +34,11 @@ public class DatabaseConfig {
         validateSslRequired(jdbcUrl);
         if (isPoolerHost(jdbcUrl)) {
             log.warn("Datasource host uses '-pooler'. Flyway must use a direct (non-pooled) PostgreSQL connection.");
+        }
+        boolean isTestProfile = Arrays.asList(environment.getActiveProfiles()).contains("test");
+        if (!isTestProfile) {
+            // Prevent development/production runs from accidentally targeting a *_test database.
+            validateDevelopmentDatabaseName(extractDatabaseName(jdbcUrl));
         }
     }
 
@@ -88,6 +94,49 @@ public class DatabaseConfig {
             return "";
         }
         return path.startsWith("/") ? path.substring(1) : path;
+    }
+
+    /**
+     * Ensures the development/production database name does not end with {@code _test}.
+     *
+     * @param databaseName PostgreSQL database name
+     * @throws IllegalStateException if the database name is blank or ends with {@code _test}
+     */
+    public static void validateDevelopmentDatabaseName(String databaseName) {
+        if (databaseName == null || databaseName.isBlank()) {
+            throw new IllegalStateException("Development database name must be specified in DB_URL");
+        }
+        if (databaseName.endsWith("_test")) {
+            throw new IllegalStateException(
+                    "Development database name must not end with '_test': " + databaseName
+            );
+        }
+    }
+
+    /**
+     * Ensures {@code TEST_DB_URL} targets a {@code *_test} database that differs from {@code DB_URL}.
+     *
+     * <p>Both URLs may share the same Neon host; only the database name must be distinct.</p>
+     *
+     * @param testDbUrl test datasource JDBC URL
+     * @param devDbUrl development datasource JDBC URL, if configured
+     * @throws IllegalStateException if the test database name is invalid or matches the dev database
+     */
+    public static void validateTestDatabaseAgainstDev(String testDbUrl, String devDbUrl) {
+        String testDbName = extractDatabaseName(testDbUrl);
+        if (testDbName.isBlank() || !testDbName.endsWith("_test")) {
+            throw new IllegalStateException(
+                    "Test database name must end with '_test': " + testDbName
+            );
+        }
+        if (devDbUrl != null && !devDbUrl.isBlank()) {
+            String devDbName = extractDatabaseName(devDbUrl);
+            if (testDbName.equalsIgnoreCase(devDbName)) {
+                throw new IllegalStateException(
+                        "TEST_DB_URL must point to a different database name than DB_URL"
+                );
+            }
+        }
     }
 
     private static URI parseJdbcUri(String jdbcUrl) {
