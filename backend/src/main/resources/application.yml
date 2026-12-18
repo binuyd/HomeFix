@@ -26,11 +26,10 @@ spring:
 
 homefix:
   storage:
-    # S3-compatible storage settings; credentials default to local Compose development only.
-    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
-    bucket: ${MINIO_BUCKET:homefix}
-    access-key: ${MINIO_ROOT_USER:minioadmin}
-    secret-key: ${MINIO_ROOT_PASSWORD:minioadmin}
+    # Local filesystem directory for uploads (kept outside the repository).
+    dir: ${HOMEFIX_STORAGE_DIR:../homefix-uploads}
+    # Signing secret for short-lived file download links; override via HOMEFIX_FILE_SECRET.
+    file-secret: ${HOMEFIX_FILE_SECRET:dev-only-file-signing-secret-change-in-production}
   routing:
     # Use the provider's current API base; the older api.openrouteservice.org host is deprecated.
     api-url: ${HOMEFIX_ROUTING_API_URL:https://api.heigit.org/openrouteservice}

@@ -32,7 +32,7 @@ public class TechnicianDocumentAdminService {
      *
      * @param technicianProfileRepository verifies that the requested profile exists
      * @param technicianDocumentRepository loads the profile's document records
-     * @param storageService creates private presigned document URLs
+     * @param storageService creates private signed document URLs
      */
     public TechnicianDocumentAdminService(
             TechnicianProfileRepository technicianProfileRepository,
@@ -65,7 +65,7 @@ public class TechnicianDocumentAdminService {
     }
 
     private AdminTechnicianDocumentResponse toResponse(TechnicianDocument document, Instant expiry) {
-        // Keep URL lifetime short because possession of a presigned URL grants temporary read access.
+        // Keep URL lifetime short because possession of a signed URL grants temporary read access.
         return new AdminTechnicianDocumentResponse(
                 document.getId(),
                 document.getType(),

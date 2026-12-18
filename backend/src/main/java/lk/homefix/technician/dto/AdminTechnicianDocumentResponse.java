@@ -12,7 +12,7 @@ import java.util.UUID;
  * @param id document record UUID
  * @param type verification document category
  * @param status administrator review status
- * @param downloadUrl temporary presigned URL for the stored document
+ * @param downloadUrl temporary signed URL for the stored document
  * @param urlExpiresAt expiry instant for the temporary URL
  */
 public record AdminTechnicianDocumentResponse(

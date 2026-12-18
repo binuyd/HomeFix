@@ -1,7 +1,9 @@
 package lk.homefix;
 
+import lk.homefix.config.StorageProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 /**
  * Application entry point for the HomeFix modular monolith.
@@ -10,6 +12,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * {@code lk.homefix} package root.</p>
  */
 @SpringBootApplication
+@EnableConfigurationProperties(StorageProperties.class)
 public class HomeFixApplication {
 
     /**

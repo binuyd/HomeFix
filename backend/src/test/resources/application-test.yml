@@ -1,4 +1,8 @@
 homefix:
+  storage:
+    # Isolated temporary upload directory for test runs.
+    dir: ${java.io.tmpdir}/homefix-test-uploads
+    file-secret: test-only-homefix-file-secret-with-at-least-32-bytes
   jwt:
     # Test-only signing key; production and local development must use HOMEFIX_JWT_SECRET.
     secret: test-only-homefix-jwt-secret-with-at-least-32-bytes

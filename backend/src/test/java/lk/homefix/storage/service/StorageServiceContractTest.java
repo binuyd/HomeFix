@@ -24,14 +24,14 @@ class StorageServiceContractTest {
      */
     @Test
     @DisplayName("upload key and short-lived URL contract is usable")
-    void supportsUploadAndPresignedUrl() throws Exception {
+    void supportsUploadAndSignedUrl() throws Exception {
         StorageService storageService = mock(StorageService.class);
         ByteArrayInputStream content = new ByteArrayInputStream("image".getBytes());
-        URI presignedUrl = URI.create("https://storage.example.test/objects/repair-photo");
+        URI signedUrl = URI.create("/api/v1/files/repairs/random-object-id.webp?expires=12345&sig=abc");
         when(storageService.upload(eq("repairs"), eq(UploadCategory.IMAGE), any(), eq(5L), eq("image/webp")))
                 .thenReturn("repairs/random-object-id.webp");
         when(storageService.getUrl("repairs/random-object-id.webp", Duration.ofMinutes(15)))
-                .thenReturn(presignedUrl);
+                .thenReturn(signedUrl);
 
         String storageKey = storageService.upload(
                 "repairs",
@@ -44,7 +44,7 @@ class StorageServiceContractTest {
         storageService.delete(storageKey);
 
         assertThat(storageKey).isEqualTo("repairs/random-object-id.webp");
-        assertThat(url).isEqualTo(presignedUrl);
+        assertThat(url).isEqualTo(signedUrl);
         verify(storageService).delete("repairs/random-object-id.webp");
     }
 }

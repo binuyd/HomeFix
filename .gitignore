@@ -17,6 +17,9 @@ build/
 # Expo
 .expo/
 
+# Local file uploads fallback (if HOMEFIX_STORAGE_DIR is ever placed inside the repo)
+homefix-uploads/
+
 # IDE folders
 .idea/
 .vscode/
