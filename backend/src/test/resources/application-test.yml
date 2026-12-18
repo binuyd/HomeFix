@@ -1,3 +1,27 @@
+spring:
+  config:
+    # Load local .env from the working directory or repository root when present.
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
+  datasource:
+    # Neon test database settings; must point to a *_test database different from DB_URL.
+    url: ${TEST_DB_URL:}
+    username: ${TEST_DB_USER:}
+    password: ${TEST_DB_PASSWORD:}
+    hikari:
+      # Neon sleeps after 5 minutes idle and closes old connections; keep pool small and recycle early.
+      maximum-pool-size: 5
+      minimum-idle: 0
+      # First query after sleep needs time to wake the Neon compute endpoint.
+      connection-timeout: 30000
+      # Close connections before Neon drops them on idle timeout.
+      max-lifetime: 240000
+  jpa:
+    hibernate:
+      ddl-auto: none
+  flyway:
+    # Flyway clean is enabled ONLY in the test profile so integration tests start cleanly.
+    clean-disabled: false
+
 homefix:
   storage:
     # Isolated temporary upload directory for test runs.

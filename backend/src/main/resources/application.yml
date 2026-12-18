@@ -1,12 +1,23 @@
 spring:
+  config:
+    # Load local .env from the working directory or repository root when present.
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
   application:
     # Identifies the service in logs and actuator-style diagnostics.
     name: homefix
   datasource:
-    # PostgreSQL connection values come from environment variables for dev and deployment.
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/homefix}
-    username: ${SPRING_DATASOURCE_USERNAME:homefix}
-    password: ${SPRING_DATASOURCE_PASSWORD:homefix}
+    # Neon PostgreSQL direct connection settings; must be supplied via environment variables (.env).
+    url: ${DB_URL:}
+    username: ${DB_USER:}
+    password: ${DB_PASSWORD:}
+    hikari:
+      # Neon sleeps after 5 minutes idle and closes old connections; keep pool small and recycle early.
+      maximum-pool-size: 5
+      minimum-idle: 0
+      # First query after sleep needs time to wake the Neon compute endpoint.
+      connection-timeout: 30000
+      # Close connections before Neon drops them on idle timeout.
+      max-lifetime: 240000
   jpa:
     # Schema changes are controlled exclusively by Flyway migrations.
     hibernate:
@@ -19,6 +30,8 @@ spring:
   flyway:
     # Flyway creates and verifies schema at startup.
     enabled: true
+    # Never allow Flyway clean against the development or production database.
+    clean-disabled: true
     locations: classpath:db/migration
     # Migration seed account accepts a BCrypt hash override; default is development-only.
     placeholders:
