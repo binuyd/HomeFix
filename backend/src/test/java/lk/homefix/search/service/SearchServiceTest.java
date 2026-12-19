@@ -201,6 +201,60 @@ class SearchServiceTest {
     }
 
     /**
+     * Falls back to bounding-box candidates with distanceAvailable=false and null distanceKm
+     * when the routing service fails.
+     */
+    @Test
+    @DisplayName("returns bounding-box candidates with distanceAvailable=false when routing fails")
+    void fallsBackToBoundingBoxCandidatesWhenRoutingFails() {
+        PropertyResponse property = new PropertyResponse(
+                PROPERTY_ID,
+                "Home",
+                "123 Galle Rd",
+                "Colombo",
+                "Colombo",
+                6.9271,
+                79.8612,
+                "House",
+                null
+        );
+        when(propertyService.getOwnProperty(CUSTOMER_ID, PROPERTY_ID)).thenReturn(property);
+
+        UUID techA = UUID.fromString("aaaa0000-0000-0000-0000-000000000001");
+        CandidateServiceArea area1 = new CandidateServiceArea(techA, "Colombo", 6.9271, 79.8612, 15.0);
+        CandidateServiceArea area2 = new CandidateServiceArea(techA, "Dehiwala", 6.8511, 79.8659, 15.0);
+
+        when(technicianSearchLookupService.findCandidateServiceAreas(
+                eq(CATEGORY_ID),
+                eq(6.9271),
+                eq(79.8612),
+                eq(50.0),
+                anyInt()
+        )).thenReturn(List.of(area1, area2));
+
+        when(routeDistanceService.getDistances(
+                List.of(
+                        new RoutingPoint(6.9271, 79.8612),
+                        new RoutingPoint(6.8511, 79.8659)
+                ),
+                new RoutingPoint(6.9271, 79.8612)
+        )).thenThrow(new IllegalStateException("Routing API timeout"));
+
+        when(technicianSearchLookupService.getApprovedProfilesByIds(anySetOrCollection()))
+                .thenReturn(Map.of(
+                        techA, new PublicTechnicianResponse(techA, "Tech Alpha", "AC specialist", 5, true)
+                ));
+
+        List<TechnicianSearchResult> results = searchService.search(CUSTOMER_ID, PROPERTY_ID, CATEGORY_ID, null);
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).technicianId()).isEqualTo(techA);
+        assertThat(results.get(0).serviceAreaLabel()).isEqualTo("Colombo");
+        assertThat(results.get(0).distanceKm()).isNull();
+        assertThat(results.get(0).distanceAvailable()).isFalse();
+    }
+
+    /**
      * Rejects non-positive radiusKm values before querying properties or routing.
      */
     @Test

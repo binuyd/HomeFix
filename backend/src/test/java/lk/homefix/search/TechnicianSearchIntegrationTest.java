@@ -22,6 +22,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.ResourceAccessException;
 
 import java.util.List;
 import java.util.Optional;
@@ -152,6 +153,44 @@ class TechnicianSearchIntegrationTest {
                         .param("propertyId", property.getId().toString())
                         .param("categoryId", plumbing.getId().toString()))
                 .andExpect(status().isNotFound());
+    }
+
+    /**
+     * Verifies that when the routing provider times out or fails, the endpoint returns
+     * bounding-box candidates with distanceAvailable=false and null distanceKm.
+     */
+    @Test
+    @DisplayName("search falls back to bounding-box candidates when routing fails")
+    void fallsBackWhenRoutingFails() throws Exception {
+        User customer = persistUser("search.fallback.customer@example.test", "Fallback Customer", Role.CUSTOMER);
+        Property property = persistProperty(customer.getId(), "Colombo Flat", COLOMBO_LAT, COLOMBO_LNG);
+        ServiceCategory plumbing = persistCategory("Search Fallback Plumbing");
+
+        TechnicianProfile tech = persistTechnician(
+                "search.fallback.tech@example.test",
+                "Fallback Plumber",
+                VerificationStatus.APPROVED
+        );
+        entityManager.persist(new TechnicianCategory(tech.getId(), plumbing.getId()));
+        entityManager.persist(new TechnicianServiceArea(tech.getId(), "Nugegoda", 6.8649, 79.8997, 15.0));
+        entityManager.flush();
+
+        when(routingClient.routeTo(anyList(), any(RoutingPoint.class)))
+                .thenThrow(new ResourceAccessException("Read timed out"));
+
+        String token = jwtService.generateAccessToken(customer.getId(), customer.getEmail(), Role.CUSTOMER);
+
+        mockMvc.perform(get("/api/v1/technicians/search")
+                        .header("Authorization", "Bearer " + token)
+                        .param("propertyId", property.getId().toString())
+                        .param("categoryId", plumbing.getId().toString())
+                        .param("radiusKm", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].technicianId").value(tech.getId().toString()))
+                .andExpect(jsonPath("$[0].serviceAreaLabel").value("Nugegoda"))
+                .andExpect(jsonPath("$[0].distanceKm").doesNotExist())
+                .andExpect(jsonPath("$[0].distanceAvailable").value(false));
     }
 
     private User persistUser(String email, String fullName, Role role) {

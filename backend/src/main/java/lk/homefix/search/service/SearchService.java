@@ -9,11 +9,14 @@ import lk.homefix.search.routing.RoutingClient.RoutingPoint;
 import lk.homefix.technician.dto.CandidateServiceArea;
 import lk.homefix.technician.dto.PublicTechnicianResponse;
 import lk.homefix.technician.service.TechnicianSearchLookupService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,6 +32,7 @@ import java.util.UUID;
 @Service
 public class SearchService {
 
+    private static final Logger log = LoggerFactory.getLogger(SearchService.class);
     static final double DEFAULT_SEARCH_RADIUS_KM = 50.0;
     static final int MAX_CANDIDATE_AREAS = 30;
 
@@ -94,7 +98,15 @@ public class SearchService {
                 .map(area -> new RoutingPoint(area.baseLat(), area.baseLng()))
                 .toList();
         RoutingPoint destination = new RoutingPoint(property.latitude(), property.longitude());
-        List<Optional<RouteMetrics>> routeResults = routeDistanceService.getDistances(origins, destination);
+        List<Optional<RouteMetrics>> routeResults;
+        try {
+            routeResults = routeDistanceService.getDistances(origins, destination);
+        } catch (RuntimeException exception) {
+            // Routing provider failure must not block discovery: fall back to bounding-box candidates.
+            log.warn("Routing service unavailable ({}); returning bounding-box candidates without distances",
+                    exception.getClass().getSimpleName());
+            return fallbackResults(candidates);
+        }
 
         // Keep only the smallest eligible service-area distance for each technician.
         Map<UUID, EligibleAreaMatch> bestByTechnician = new HashMap<>();
@@ -145,6 +157,33 @@ public class SearchService {
                     );
                 })
                 .sorted(Comparator.comparing(TechnicianSearchResult::distanceKm)
+                        .thenComparing(TechnicianSearchResult::technicianId))
+                .toList();
+    }
+
+    private List<TechnicianSearchResult> fallbackResults(List<CandidateServiceArea> candidates) {
+        Map<UUID, String> areaLabelByTechnician = new LinkedHashMap<>();
+        for (CandidateServiceArea area : candidates) {
+            areaLabelByTechnician.putIfAbsent(area.technicianId(), area.label());
+        }
+        Map<UUID, PublicTechnicianResponse> profiles =
+                technicianSearchLookupService.getApprovedProfilesByIds(areaLabelByTechnician.keySet());
+
+        return areaLabelByTechnician.entrySet().stream()
+                .filter(entry -> profiles.containsKey(entry.getKey()))
+                .map(entry -> {
+                    PublicTechnicianResponse profile = profiles.get(entry.getKey());
+                    return new TechnicianSearchResult(
+                            profile.id(),
+                            profile.displayName(),
+                            profile.bio(),
+                            profile.experienceYears(),
+                            entry.getValue(),
+                            null,
+                            false
+                    );
+                })
+                .sorted(Comparator.comparing(TechnicianSearchResult::displayName)
                         .thenComparing(TechnicianSearchResult::technicianId))
                 .toList();
     }
