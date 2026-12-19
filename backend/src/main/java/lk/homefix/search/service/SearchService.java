@@ -139,13 +139,18 @@ public class SearchService {
                             profile.bio(),
                             profile.experienceYears(),
                             match.areaLabel(),
-                            match.distanceKm(),
+                            // Expose approximate road distance rounded to 0.1 km, never exact coordinates.
+                            roundToOneDecimal(match.distanceKm()),
                             true
                     );
                 })
                 .sorted(Comparator.comparing(TechnicianSearchResult::distanceKm)
                         .thenComparing(TechnicianSearchResult::technicianId))
                 .toList();
+    }
+
+    private static double roundToOneDecimal(double distanceKm) {
+        return Math.round(distanceKm * 10.0) / 10.0;
     }
 
     private record EligibleAreaMatch(String areaLabel, double distanceKm) {

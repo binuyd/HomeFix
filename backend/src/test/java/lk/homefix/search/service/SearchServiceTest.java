@@ -139,6 +139,68 @@ class SearchServiceTest {
     }
 
     /**
+     * Rounds returned distances to 0.1 km and ensures the result DTO exposes no coordinates.
+     */
+    @Test
+    @DisplayName("rounds returned distance to 0.1 km and omits coordinates")
+    void roundsDistanceToOneDecimalAndOmitsCoordinates() {
+        PropertyResponse property = new PropertyResponse(
+                PROPERTY_ID,
+                "Home",
+                "123 Galle Rd",
+                "Colombo",
+                "Colombo",
+                6.9271,
+                79.8612,
+                "House",
+                null
+        );
+        when(propertyService.getOwnProperty(CUSTOMER_ID, PROPERTY_ID)).thenReturn(property);
+
+        UUID techA = UUID.fromString("aaaa0000-0000-0000-0000-000000000001");
+        UUID techB = UUID.fromString("bbbb0000-0000-0000-0000-000000000002");
+
+        CandidateServiceArea areaA = new CandidateServiceArea(techA, "Mount Lavinia", 6.8301, 79.8630, 15.0);
+        CandidateServiceArea areaB = new CandidateServiceArea(techB, "Nugegoda", 6.8649, 79.8997, 20.0);
+
+        when(technicianSearchLookupService.findCandidateServiceAreas(
+                eq(CATEGORY_ID),
+                eq(6.9271),
+                eq(79.8612),
+                eq(15.0),
+                anyInt()
+        )).thenReturn(List.of(areaA, areaB));
+
+        when(routeDistanceService.getDistances(
+                List.of(
+                        new RoutingPoint(6.8301, 79.8630),
+                        new RoutingPoint(6.8649, 79.8997)
+                ),
+                new RoutingPoint(6.9271, 79.8612)
+        )).thenReturn(List.of(
+                Optional.of(new RouteMetrics(11.24, 1200.0)),
+                Optional.of(new RouteMetrics(8.36, 900.0))
+        ));
+
+        when(technicianSearchLookupService.getApprovedProfilesByIds(anySetOrCollection()))
+                .thenReturn(Map.of(
+                        techA, new PublicTechnicianResponse(techA, "Tech Alpha", "AC specialist", 5, true),
+                        techB, new PublicTechnicianResponse(techB, "Tech Beta", "Fast service", 7, true)
+                ));
+
+        List<TechnicianSearchResult> results = searchService.search(CUSTOMER_ID, PROPERTY_ID, CATEGORY_ID, 15.0);
+
+        assertThat(results).hasSize(2);
+        assertThat(results.get(0).distanceKm()).isEqualTo(8.4);
+        assertThat(results.get(0).serviceAreaLabel()).isEqualTo("Nugegoda");
+        assertThat(results.get(1).distanceKm()).isEqualTo(11.2);
+        assertThat(results.get(1).serviceAreaLabel()).isEqualTo("Mount Lavinia");
+        assertThat(TechnicianSearchResult.class.getRecordComponents())
+                .extracting(java.lang.reflect.RecordComponent::getName)
+                .doesNotContain("baseLat", "baseLng", "latitude", "longitude", "lat", "lng");
+    }
+
+    /**
      * Rejects non-positive radiusKm values before querying properties or routing.
      */
     @Test
